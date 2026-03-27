@@ -146,7 +146,7 @@ def validate_and_normalize_roi_for_save(roi):
         # Set defaults for standard fields
         roi.setdefault('rotation', 0)
         roi.setdefault('ai_threshold', 0.85 if roi_type == 2 else None)
-        roi.setdefault('feature_method', 'mobilenet' if roi_type == 2 else None)
+        roi.setdefault('feature_method', 'ollama' if roi_type == 2 else None)
         roi.setdefault('expected_text', None)
         roi.setdefault('is_device_barcode', None)
         
@@ -1476,7 +1476,17 @@ def initialize_server():
                 
                 print("Starting system initialization...")
                 print("Initializing AI models...")
-                
+
+                # Check Ollama availability
+                try:
+                    from src.ai_ollama import is_ollama_available, OLLAMA_URL, OLLAMA_MODEL
+                    if is_ollama_available(OLLAMA_URL):
+                        print(f"✓ Ollama ({OLLAMA_MODEL}) ready at {OLLAMA_URL} — vision scoring active")
+                    else:
+                        print(f"⚠ Ollama unavailable at {OLLAMA_URL} — will fall back to MobileNetV2")
+                except Exception as ollama_err:
+                    print(f"⚠ Ollama check failed ({ollama_err}) — will fall back to MobileNetV2")
+
                 # Initialize PyTorch model
                 print("Loading PyTorch MobileNetV2 model...")
                 ai_model = initialize_mobilenet_model()
@@ -1672,7 +1682,7 @@ def create_product():
                 "focus": 305,
                 "exposure": 1200,
                 "ai_threshold": 0.93,
-                "feature_method": "mobilenet",
+                "feature_method": "ollama",
                 "rotation": 0,
                 "device_location": device_num,
                 "expected_text": None,
@@ -4266,8 +4276,8 @@ def get_roi_structure_schema():
                     'type': 'str',
                     'required': True,
                     'description': 'Feature extraction method',
-                    'constraints': 'mobilenet, sift, orb, opencv, barcode, ocr',
-                    'default': 'mobilenet (Type 2), barcode (Type 1), ocr (Type 3)'
+                    'constraints': 'mobilenet, sift, orb, opencv, ollama, barcode, ocr',
+                    'default': 'ollama (Type 2), barcode (Type 1), ocr (Type 3)'
                 },
                 {
                     'index': 7,
