@@ -169,3 +169,28 @@ marimo/_lsp/
 __marimo__/
 server/shared/*
 NVIDIA-Linux-x86_64-590.44.01.run
+
+.venv/
+# JavaScript/TypeScript dependencies and caches
+.npm/
+.eslintcache
+.parcel-cache/
+.next/
+.nuxt/
+.turbo/
+# Build and test output
+coverage/
+# Local logs, temporary files, and editor swap files
+*.temp
+*.orig
+*.rej
+# OS-generated noise
+desktop.ini
+# Local secrets (keep safe templates trackable)
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+venv
+node_modules
