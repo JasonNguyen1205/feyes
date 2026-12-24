@@ -1476,7 +1476,17 @@ def initialize_server():
                 
                 print("Starting system initialization...")
                 print("Initializing AI models...")
-                
+
+                # Check Ollama availability
+                try:
+                    from src.ai_ollama import is_ollama_available, OLLAMA_URL, OLLAMA_MODEL
+                    if is_ollama_available(OLLAMA_URL):
+                        print(f"✓ Ollama ({OLLAMA_MODEL}) ready at {OLLAMA_URL} — vision scoring active")
+                    else:
+                        print(f"⚠ Ollama unavailable at {OLLAMA_URL} — will fall back to MobileNetV2")
+                except Exception as ollama_err:
+                    print(f"⚠ Ollama check failed ({ollama_err}) — will fall back to MobileNetV2")
+
                 # Initialize PyTorch model
                 print("Loading PyTorch MobileNetV2 model...")
                 ai_model = initialize_mobilenet_model()
@@ -4266,7 +4276,7 @@ def get_roi_structure_schema():
                     'type': 'str',
                     'required': True,
                     'description': 'Feature extraction method',
-                    'constraints': 'mobilenet, sift, orb, opencv, barcode, ocr',
+                    'constraints': 'mobilenet, sift, orb, opencv, ollama, barcode, ocr',
                     'default': 'mobilenet (Type 2), barcode (Type 1), ocr (Type 3)'
                 },
                 {

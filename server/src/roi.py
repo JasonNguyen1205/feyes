@@ -11,6 +11,14 @@ from collections import defaultdict
 from .ai_pytorch import extract_features_from_array, cosine_similarity, normalize_illumination
 from .config import get_config_filename, get_golden_roi_dir
 
+try:
+    from .ai_ollama import compare_images_ollama, OllamaUnavailableError
+    _OLLAMA_AVAILABLE = True
+except ImportError:
+    _OLLAMA_AVAILABLE = False
+    compare_images_ollama = None
+    OllamaUnavailableError = Exception
+
 # Global lock for thread-safe golden sample updates (prevents race conditions in parallel processing)
 golden_update_lock = threading.Lock()
 
@@ -369,6 +377,65 @@ def update_best_golden_image(idx, best_golden_path, product_name, similarity_sco
         
         print(f"   ✓ Best golden image update completed for ROI {idx}")
 
+
+def align_to_golden(captured: np.ndarray, golden: np.ndarray) -> np.ndarray:
+    """Align a captured crop to its golden crop when SIFT geometry is reliable.
+
+    This is deliberately conservative: insufficient matches, weak RANSAC
+    support, invalid homographies, or extreme corner projections return the
+    original capture rather than risk manufacturing a false visual match.
+    """
+    if captured is None or golden is None:
+        return captured
+    if not isinstance(captured, np.ndarray) or not isinstance(golden, np.ndarray):
+        return captured
+    if captured.size == 0 or golden.size == 0:
+        return captured
+    if captured.ndim not in (2, 3) or golden.ndim not in (2, 3):
+        return captured
+    if captured.shape[:2] != golden.shape[:2]:
+        return captured
+
+    try:
+        gray_cap = cv2.cvtColor(captured, cv2.COLOR_BGR2GRAY) if captured.ndim == 3 else captured
+        gray_gol = cv2.cvtColor(golden, cv2.COLOR_BGR2GRAY) if golden.ndim == 3 else golden
+        sift = cv2.SIFT_create()
+        kp_golden, des_golden = sift.detectAndCompute(gray_gol, None)
+        kp_captured, des_captured = sift.detectAndCompute(gray_cap, None)
+        if des_golden is None or des_captured is None or len(kp_golden) < 8 or len(kp_captured) < 8:
+            return captured
+
+        pairs = cv2.BFMatcher().knnMatch(des_captured, des_golden, k=2)
+        good = [pair[0] for pair in pairs if len(pair) >= 2 and pair[0].distance < 0.75 * pair[1].distance]
+        if len(good) < 8:
+            return captured
+
+        src = np.float32([kp_captured[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
+        dst = np.float32([kp_golden[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
+        homography, mask = cv2.findHomography(src, dst, cv2.RANSAC, 3.0)
+        if homography is None or mask is None or not np.isfinite(homography).all():
+            return captured
+        inliers = int(mask.sum())
+        if inliers < 8 or inliers / len(good) < 0.35:
+            return captured
+
+        h, w = golden.shape[:2]
+        corners = np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]]).reshape(-1, 1, 2)
+        projected = cv2.perspectiveTransform(corners, homography).reshape(-1, 2)
+        if not np.isfinite(projected).all():
+            return captured
+        margin_x, margin_y = w * 0.20, h * 0.20
+        if (projected[:, 0].min() < -margin_x or projected[:, 0].max() > w - 1 + margin_x
+                or projected[:, 1].min() < -margin_y or projected[:, 1].max() > h - 1 + margin_y):
+            return captured
+
+        aligned = cv2.warpPerspective(captured, homography, (w, h))
+        return aligned if aligned is not None and aligned.size else captured
+    except (cv2.error, ValueError, TypeError, np.linalg.LinAlgError):
+        # Alignment is an optional aid; an OpenCV failure must not stop inspection.
+        return captured
+
+
 def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_method="mobilenet", product_name=None):
     """Process a comparison ROI and return results with enhanced golden image matching."""
     crop2 = norm2[y1:y2, x1:x2]
@@ -391,8 +458,27 @@ def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_me
     best_golden_img = None
     matched_golden_path = None
     best_matching_golden_path = None
-    feat2 = extract_features_from_array(crop2_normalized, feature_method=feature_method)
-    
+
+    def _compute_similarity(golden_norm: np.ndarray, captured_norm: np.ndarray) -> float:
+        """Align captured to golden geometry, then score with the configured method."""
+        captured_aligned = align_to_golden(captured_norm, golden_norm)
+        if feature_method == "ollama":
+            if _OLLAMA_AVAILABLE and compare_images_ollama is not None:
+                try:
+                    return compare_images_ollama(golden_norm, captured_aligned)
+                except OllamaUnavailableError as exc:
+                    print(f"WARNING: ROI {idx} - Ollama unavailable ({exc}), falling back to MobileNetV2")
+                except Exception as exc:
+                    print(f"WARNING: ROI {idx} - Ollama error ({exc}), falling back to MobileNetV2")
+            # Fallback to MobileNetV2
+            f1 = extract_features_from_array(golden_norm, feature_method="mobilenet")
+            f2 = extract_features_from_array(captured_aligned, feature_method="mobilenet")
+            return cosine_similarity(f1, f2)
+        else:
+            f1 = extract_features_from_array(golden_norm, feature_method=feature_method)
+            f2 = extract_features_from_array(captured_aligned, feature_method=feature_method)
+            return cosine_similarity(f1, f2)
+
     print(f"DEBUG: ROI {idx} - Processing {len(golden_files_sorted)} golden images")
     
     # First pass: Try to find a match with the best golden image
@@ -406,8 +492,7 @@ def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_me
             else:
                 first_golden_resized = first_golden
             first_golden_normalized = normalize_illumination(first_golden_resized)
-            feat1 = extract_features_from_array(first_golden_normalized, feature_method=feature_method)
-            first_similarity = cosine_similarity(feat1, feat2)
+            first_similarity = _compute_similarity(first_golden_normalized, crop2_normalized)
             
             print(f"DEBUG: ROI {idx} - Best golden similarity: {first_similarity:.4f} (threshold: {ai_threshold})")
             
@@ -438,8 +523,7 @@ def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_me
             else:
                 golden_resized = golden
             golden_resized_normalized = normalize_illumination(golden_resized)
-            feat1 = extract_features_from_array(golden_resized_normalized, feature_method=feature_method)
-            ai_similarity = cosine_similarity(feat1, feat2)
+            ai_similarity = _compute_similarity(golden_resized_normalized, crop2_normalized)
             
             print(f"DEBUG: ROI {idx} - Alternative golden '{os.path.basename(golden_path)}' similarity: {ai_similarity:.4f}")
             
