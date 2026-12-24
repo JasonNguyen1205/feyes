@@ -146,7 +146,7 @@ def validate_and_normalize_roi_for_save(roi):
         # Set defaults for standard fields
         roi.setdefault('rotation', 0)
         roi.setdefault('ai_threshold', 0.85 if roi_type == 2 else None)
-        roi.setdefault('feature_method', 'ollama' if roi_type == 2 else None)
+        roi.setdefault('feature_method', 'mobilenet' if roi_type == 2 else None)
         roi.setdefault('expected_text', None)
         roi.setdefault('is_device_barcode', None)
         
@@ -1682,7 +1682,7 @@ def create_product():
                 "focus": 305,
                 "exposure": 1200,
                 "ai_threshold": 0.93,
-                "feature_method": "ollama",
+                "feature_method": "mobilenet",
                 "rotation": 0,
                 "device_location": device_num,
                 "expected_text": None,
@@ -4277,7 +4277,7 @@ def get_roi_structure_schema():
                     'required': True,
                     'description': 'Feature extraction method',
                     'constraints': 'mobilenet, sift, orb, opencv, ollama, barcode, ocr',
-                    'default': 'ollama (Type 2), barcode (Type 1), ocr (Type 3)'
+                    'default': 'mobilenet (Type 2), barcode (Type 1), ocr (Type 3)'
                 },
                 {
                     'index': 7,
