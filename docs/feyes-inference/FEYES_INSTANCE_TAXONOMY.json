@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "task_type": "instance_segmentation",
+  "taxonomy": [
+    {"id": 1, "family": "ic", "type": "ic", "parent": null},
+    {"id": 2, "family": "passive", "type": "resistor", "parent": null},
+    {"id": 3, "family": "passive", "type": "capacitor", "parent": null},
+    {"id": 4, "family": "passive", "type": "inductor", "parent": null},
+    {"id": 5, "family": "discrete", "type": "diode", "parent": null},
+    {"id": 6, "family": "discrete", "type": "transistor", "parent": null},
+    {"id": 7, "family": "connector", "type": "connector", "parent": null},
+    {"id": 8, "family": "electromechanical", "type": "switch_or_relay", "parent": null},
+    {"id": 9, "family": "unknown", "type": "other_or_unknown", "parent": null}
+  ],
+  "required_instance_attributes": ["instance_id", "board_side", "orientation", "occlusion", "truncation", "review_status", "provenance"]
+}
