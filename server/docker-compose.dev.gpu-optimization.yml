@@ -1,0 +1,7 @@
+# WP-FEYES-GPU-OPT-01: overlay for the existing local DEV Compose manifest.
+# Apply with: docker compose -f docker-compose.dev.yml -f docker-compose.dev.gpu-optimization.yml up -d --force-recreate visual-aoi-server-dev
+# This changes DEV only. Production and E2E are intentionally not included.
+services:
+  visual-aoi-server-dev:
+    environment:
+      CUDA_FORCE_PTX_JIT: "0"
