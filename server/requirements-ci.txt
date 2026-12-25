@@ -1,0 +1,6 @@
+# Minimal CPU-only dependencies for deterministic server unit tests.
+pytest>=8,<9
+numpy>=1.26,<2
+opencv-python-headless>=4.8,<4.12
+Pillow>=10,<12
+psutil>=5.9,<8
