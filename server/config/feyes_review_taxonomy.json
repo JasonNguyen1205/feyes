@@ -1,0 +1,4 @@
+{
+  "appearance": ["pass", "fail", "uncertain"],
+  "golden_difference": ["same", "different", "uncertain"]
+}
