@@ -34,6 +34,7 @@ class ScopeValidation:
     reason: str
     pull_request_number: Optional[int] = None
     head_sha: Optional[str] = None
+    requires_reconciliation: bool = False
 
 
 def verify_webhook_signature(raw_body: bytes, signature: str, secret: str) -> bool:
@@ -147,11 +148,19 @@ def validate_event_scope(
     check_payload = payload.get(check_key)
     if not isinstance(check_payload, dict):
         return ScopeValidation(False, "check payload is missing")
+    check_sha = check_payload.get("head_sha")
+    if not isinstance(check_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", check_sha):
+        return ScopeValidation(False, "check event head SHA is missing or malformed")
     associated_prs = check_payload.get("pull_requests")
     if not isinstance(associated_prs, list) or not associated_prs:
+        # Repository-scoped candidate only. The worker MUST fetch PR #11 and
+        # verify its current head SHA equals this check SHA before using it.
         return ScopeValidation(
-            False,
+            True,
             "check event has no PR association; authoritative reconciliation required",
+            config.pull_request_number,
+            check_sha,
+            True,
         )
 
     matches = []
@@ -163,9 +172,6 @@ def validate_event_scope(
         return ScopeValidation(
             False, "check event is not associated with configured PR"
         )
-    check_sha = check_payload.get("head_sha")
-    if not isinstance(check_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", check_sha):
-        return ScopeValidation(False, "check event head SHA is missing or malformed")
     if any(sha != check_sha for sha in matches):
         return ScopeValidation(
             False, "check event SHA conflicts with associated PR head SHA"

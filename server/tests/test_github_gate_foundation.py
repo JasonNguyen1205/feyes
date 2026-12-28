@@ -215,7 +215,9 @@ def test_check_event_without_pr_association_requires_reconciliation(config):
         "check_run": {"head_sha": HEAD_SHA, "pull_requests": []},
     }
     result = validate_event_scope("check_run", payload, config)
-    assert not result.accepted
+    assert result.accepted
+    assert result.requires_reconciliation
+    assert result.head_sha == HEAD_SHA
     assert "reconciliation" in result.reason
 
 
