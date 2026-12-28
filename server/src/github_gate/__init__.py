@@ -56,3 +56,29 @@ __all__ += [
     "PullRequestSnapshot",
     "SQLiteGateStateStore",
 ]
+from .github_client import GitHubRESTReadClient
+from .integration import (
+    WebhookReconciliationHandler,
+    create_github_delivery_worker,
+    create_reconciliation_handler,
+)
+from .tokens import (
+    GitHubAuthenticationError,
+    GitHubInstallationTokenProvider,
+    GitHubPermanentError,
+    GitHubRetryableError,
+    create_app_jwt,
+)
+
+__all__ += [
+    "GitHubAuthenticationError",
+    "GitHubInstallationTokenProvider",
+    "GitHubPermanentError",
+    "GitHubRESTReadClient",
+    "GitHubRetryableError",
+    "WebhookReconciliationHandler",
+    "create_app_jwt",
+    "create_reconciliation_handler",
+]
+
+__all__ += ["create_github_delivery_worker"]
