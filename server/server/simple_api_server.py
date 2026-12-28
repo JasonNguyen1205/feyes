@@ -4845,8 +4845,24 @@ def run_server(host='0.0.0.0', port=5000, debug=False):
     
     cleanup_worker = threading.Thread(target=cleanup_thread, daemon=True)
     cleanup_worker.start()
-    
-    app.run(host=host, port=port, debug=debug, threaded=True)
+
+    # The GitHub PR gate is strictly opt-in and has no effect on ordinary AOI startup.
+    github_gate_runtime = None
+    is_reloader_child = os.environ.get("WERKZEUG_RUN_MAIN") == "true"
+    if not debug or is_reloader_child:
+        try:
+            from src.github_gate.runtime import start_github_gate
+
+            github_gate_runtime = start_github_gate(app)
+        except Exception:
+            logger.exception("GitHub gate runtime could not be started")
+            raise
+
+    try:
+        app.run(host=host, port=port, debug=debug, threaded=True)
+    finally:
+        if github_gate_runtime is not None and not github_gate_runtime.stop(timeout=10.0):
+            logger.error("GitHub gate worker did not stop within the shutdown timeout")
 
 if __name__ == '__main__':
     import argparse
