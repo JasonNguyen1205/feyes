@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 # Try to import Visual AOI modules
 try:
-    from src.roi import get_rois
+    from src.roi import get_rois, is_comparison_passed
     from src.config import get_config_filename, set_product_name, get_product_name
     from src.inspection import capture_and_update, initialize_system
     from src.barcode_linking import get_linked_barcode_with_fallback
@@ -149,7 +149,14 @@ def validate_and_normalize_roi_for_save(roi):
         roi.setdefault('feature_method', 'mobilenet' if roi_type == 2 else None)
         roi.setdefault('expected_text', None)
         roi.setdefault('is_device_barcode', None)
-        
+        if roi_type == 2:
+            comparison_mode = str(roi.get('comparison_mode', 'match')).strip().lower()
+            if comparison_mode not in {'match', 'different'}:
+                raise ValueError("comparison_mode must be 'match' or 'different'")
+            roi['comparison_mode'] = comparison_mode
+        else:
+            roi.pop('comparison_mode', None)
+
         # Ensure Color ROI fields are not present
         for color_field in ['expected_color', 'color_tolerance', 'min_pixel_percentage', 'color_ranges']:
             if color_field in roi:
@@ -827,11 +834,18 @@ def run_real_inspection(image: np.ndarray, product_name: Optional[str] = None, d
                             color = extra[0] if extra and len(extra) > 0 else (0, 0, 0)
                             similarity = extra[1] if extra and len(extra) > 1 else 0.0
                             threshold = extra[2] if extra and len(extra) > 2 else 0.9
+                            comparison_mode = (
+                                str(roi[12]).strip().lower()
+                                if roi is not None and len(roi) > 12 else "match"
+                            )
+                            match_result = str(data) if data else "No Match"
+                            passed = is_comparison_passed(match_result, comparison_mode)
                             roi_result.update({
-                                'match_result': str(data) if data else "No Match",
+                                'match_result': match_result,
+                                'comparison_mode': comparison_mode,
                                 'ai_similarity': float(similarity),
                                 'threshold': float(threshold),
-                                'passed': float(similarity) >= float(threshold)
+                                'passed': passed
                             })
                         elif roi_type == 3:  # OCR
                             ocr_text = str(data) if data else ""
@@ -2889,6 +2903,11 @@ def get_product_rois(product_name):
                     type: number
                   feature_method:
                     type: string
+                  comparison_mode:
+                    type: string
+                    enum: [match, different]
+                    default: match
+                    description: "For Compare ROIs: expected relationship to all golden samples"
                   rotation:
                     type: integer
                   device_location:
@@ -4566,8 +4585,14 @@ def get_result_structure_schema():
                         'match_result': {
                             'type': 'string',
                             'required': True,
-                            'description': 'Match or Different',
-                            'values': ['Match', 'Different']
+                            'description': 'Observed relationship to configured golden samples',
+                            'values': ['Match', 'Different', 'NoGoldenSamples']
+                        },
+                        'comparison_mode': {
+                            'type': 'string',
+                            'description': 'Expected visual relationship',
+                            'values': ['match', 'different'],
+                            'default': 'match'
                         },
                         'ai_similarity': {
                             'type': 'float',
@@ -4581,7 +4606,7 @@ def get_result_structure_schema():
                             'description': 'Threshold used (0.0-1.0)',
                             'range': [0.0, 1.0]
                         },
-                        'pass_condition': 'ai_similarity >= threshold'
+                        'pass_condition': "mode=match: match_result == 'Match'; mode=different: match_result == 'Different'; NoGoldenSamples always fails"
                     },
                     'ocr': {
                         'ocr_text': {

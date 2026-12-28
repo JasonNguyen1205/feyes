@@ -403,6 +403,7 @@ def roi_from_server_format(server_roi: Dict[str, Any]) -> Dict[str, Any]:
         "focus": int(server_roi.get('focus', 305)),
         "exposure": int(server_roi.get('exposure', 1200)),
         "detection_method": str(server_roi.get('feature_method', 'opencv')),  # Use detection_method (not model)
+        "comparison_mode": str(server_roi.get('comparison_mode', 'match')).strip().lower(),
         "rotation": int(server_roi.get('rotation', 0)),
         "is_device_barcode": server_roi.get('is_device_barcode', True) if server_roi.get('is_device_barcode') is not None else True,
         "enabled": True,
@@ -478,6 +479,8 @@ def roi_to_server_format(client_roi: Dict[str, Any]) -> Dict[str, Any]:
         "expected_text": client_roi.get('expected_text', None),
         "is_device_barcode": client_roi.get('is_device_barcode', None)
     }
+    if roi_type_name == 'compare':
+        server_roi['comparison_mode'] = str(client_roi.get('comparison_mode', 'match')).strip().lower()
     
     # Add color-specific parameters for color ROI type (v3.2 schema)
     # Server v3.2 expects 'color_config' dict at field 11
@@ -617,6 +620,7 @@ def normalize_roi(roi_data: Any, product_name: Optional[str] = None) -> Dict[str
             "focus": int(roi_data.get('focus', 305)),
             "exposure": int(roi_data.get('exposure', 1200)),
             "detection_method": str(detection_method),
+            "comparison_mode": str(roi_data.get('comparison_mode', 'match')).strip().lower(),
             "rotation": int(roi_data.get('rotation', 0)),
             "is_device_barcode": roi_data.get('is_device_barcode', True) if roi_data.get('is_device_barcode') is not None else True,
             "enabled": bool(roi_data.get('enabled', True)),
