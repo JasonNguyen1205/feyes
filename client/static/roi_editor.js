@@ -762,6 +762,7 @@ function createROI(x1, y1, x2, y2) {
         exposure: 1200,  // Server format
         enabled: true,
         feature_method: 'mobilenet',  // Server format uses feature_method
+        comparison_mode: 'match',
         notes: ''
     };
 
@@ -779,6 +780,7 @@ function createROI(x1, y1, x2, y2) {
             type: lastTypeNum,  // Server format
             device_location: ROI.getDevice(lastROI),  // Server format
             ai_threshold: lastROI.ai_threshold !== undefined ? lastROI.ai_threshold : 0.8,
+            comparison_mode: lastROI.comparison_mode || 'match',
             focus: lastROI.focus || 305,
             exposure: lastROI.exposure || 1200,  // Server format
             enabled: lastROI.enabled !== undefined ? lastROI.enabled : true,
@@ -1137,6 +1139,9 @@ function updateTypeSpecificFields() {
                     if (document.getElementById('detectionMethod')) {
                         // Server format uses feature_method, client format uses detection_method
                         document.getElementById('detectionMethod').value = roi.feature_method || roi.detection_method || 'mobilenet';
+                    }
+                    if (document.getElementById('comparisonMode')) {
+                        document.getElementById('comparisonMode').value = roi.comparison_mode || 'match';
                     }
                     break;
 

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 from .config import (PRODUCT_NAME, DEFAULT_FOCUS, DEFAULT_EXPOSURE, FOCUS_SETTLE_DELAY, ENABLE_FAST_CAPTURE, MAX_THREADS)
 # Camera imports removed - all camera handling is deferred to client side
-from .roi import get_rois, process_compare_roi
+from .roi import get_rois, process_compare_roi, is_comparison_passed
 from .barcode import process_barcode_roi
 from .ocr import process_ocr_roi
 from .ai import initialize_mobilenet_model
@@ -185,7 +185,11 @@ def process_roi(roi, img, product_name):
         elif roi_type == 2:  # Compare ROI
             ai_threshold = roi[5] if len(roi) > 5 else 0.9
             feature_method = roi[6] if len(roi) > 6 else "mobilenet"
-            return process_compare_roi(img, x1, y1, x2, y2, roi_idx, ai_threshold, feature_method, product_name)
+            comparison_mode = roi[12] if len(roi) > 12 else "match"
+            return process_compare_roi(
+                img, x1, y1, x2, y2, roi_idx, ai_threshold,
+                feature_method, product_name, comparison_mode
+            )
         elif roi_type == 3:  # OCR ROI
             rotation = roi[7] if len(roi) > 7 else 0
             expected_text = roi[9] if len(roi) > 9 else None  # Get sample text for comparison
@@ -269,7 +273,7 @@ def capture_and_update():
 
     print("DEBUG: Asynchronous inspection process started")
 
-def is_roi_passed(roi_result: Tuple) -> bool:
+def is_roi_passed(roi_result: Tuple, comparison_mode: str = "match") -> bool:
     """Check if a ROI result indicates a pass.
     
     ROI result formats:
@@ -284,10 +288,9 @@ def is_roi_passed(roi_result: Tuple) -> bool:
     roi_type = roi_result[1]
     
     if roi_type == 2:  # Compare ROI
-        # For compare ROI: roi_result[6] contains "Match" or "Different"
+        # For compare ROI: roi_result[6] contains the observed relationship.
         if len(roi_result) > 6:
-            match_result = str(roi_result[6])
-            return "Match" in match_result
+            return is_comparison_passed(roi_result[6], comparison_mode)
         return False
     elif roi_type == 1:  # Barcode ROI
         # For barcode ROI: roi_result[6] contains the barcode data

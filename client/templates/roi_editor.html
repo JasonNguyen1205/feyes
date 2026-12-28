@@ -306,6 +306,14 @@
 
   <template id="compareFieldsTemplate">
     <div class="form-group">
+      <label>Expected Visual Relationship:</label>
+      <select id="comparisonMode" class="glass-input" onchange="updateROIProperty('comparison_mode', this.value)">
+        <option value="match">Match a golden sample (default)</option>
+        <option value="different">Different from every golden sample</option>
+      </select>
+      <small>Different mode passes only when at least one readable golden sample exists and none reaches the similarity threshold.</small>
+    </div>
+    <div class="form-group">
       <label>Detection Method:</label>
       <select id="detectionMethod" class="glass-input" onchange="updateROIProperty('detection_method', this.value)">
         <option value="mobilenet">MobileNet (AI Deep Learning)</option>

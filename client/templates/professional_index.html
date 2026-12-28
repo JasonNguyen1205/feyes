@@ -2154,11 +2154,17 @@
                                 </div>
                             ` : ''}
 
+                            ${roi.roi_type_name === 'compare' && roi.comparison_mode ? `
+                                <div class="roi-detail-item">
+                                    <div class="roi-detail-label">Expected Relationship</div>
+                                    <div class="roi-detail-value">${roi.comparison_mode === 'different' ? 'Different from all golden samples' : 'Match a golden sample'}</div>
+                                </div>
+                            ` : ''}
                             ${roi.roi_type_name === 'compare' && roi.match_result ? `
                                 <div class="roi-detail-item">
-                                    <div class="roi-detail-label">Match Result</div>
-                                    <div class="roi-detail-value" style="color: ${roi.match_result === 'Match' ? 'var(--success)' : 'var(--error)'};">
-                                        ${roi.match_result === 'Match' ? '✓' : '✗'} ${escapeHtml(roi.match_result)}
+                                    <div class="roi-detail-label">Observed Result</div>
+                                    <div class="roi-detail-value" style="color: ${roi.passed ? 'var(--success)' : 'var(--error)'};">
+                                        ${roi.passed ? '✓' : '✗'} ${escapeHtml(roi.match_result)}
                                     </div>
                                 </div>
                             ` : ''}
@@ -2339,11 +2345,17 @@
                                 </div>
                             ` : ''}
 
+                            ${roi.roi_type_name === 'compare' && roi.comparison_mode ? `
+                                <div class="roi-detail-item">
+                                    <div class="roi-detail-label">Expected Relationship</div>
+                                    <div class="roi-detail-value">${roi.comparison_mode === 'different' ? 'Different from all golden samples' : 'Match a golden sample'}</div>
+                                </div>
+                            ` : ''}
                             ${roi.roi_type_name === 'compare' && roi.match_result ? `
                                 <div class="roi-detail-item">
-                                    <div class="roi-detail-label">Match Result</div>
-                                    <div class="roi-detail-value" style="color: ${roi.match_result === 'Match' ? 'var(--success)' : 'var(--error)'};">
-                                        ${roi.match_result === 'Match' ? '✓' : '✗'} ${escapeHtml(roi.match_result)}
+                                    <div class="roi-detail-label">Observed Result</div>
+                                    <div class="roi-detail-value" style="color: ${roi.passed ? 'var(--success)' : 'var(--error)'};">
+                                        ${roi.passed ? '✓' : '✗'} ${escapeHtml(roi.match_result)}
                                     </div>
                                 </div>
                             ` : ''}

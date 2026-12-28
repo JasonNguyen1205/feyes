@@ -2814,11 +2814,16 @@ class VisualAOIClient:
         elif roi_result['roi_type_name'] == 'compare':
             info_text += f"Similarity: {roi_result.get('ai_similarity', 0):.3f}\n"
             info_text += f"Threshold: {roi_result.get('threshold', 0.9):.3f}\n"
-            # Add accuracy improvement note for compare ROIs
-            if roi_result['passed']:
-                info_text += f"✓ Comparison PASSED - Add more golden samples to improve accuracy\n"
+            comparison_mode = roi_result.get('comparison_mode', 'match')
+            if comparison_mode == 'different':
+                if roi_result['passed']:
+                    info_text += "✓ Expected difference confirmed; no golden sample matched.\n"
+                else:
+                    info_text += "✗ Unexpected golden-sample match detected.\n"
+            elif roi_result['passed']:
+                info_text += "✓ Comparison PASSED - Add more golden samples to improve accuracy\n"
             else:
-                info_text += f"✗ Comparison FAILED - Add golden samples to improve matching\n"
+                info_text += "✗ Comparison FAILED - Add golden samples to improve matching\n"
         elif roi_result['roi_type_name'] == 'ocr':
             info_text += f"Text: {roi_result.get('ocr_text', 'None')}\n"
         
@@ -2828,13 +2833,25 @@ class VisualAOIClient:
         image_frame = tk.Frame(content_frame)
         image_frame.pack(side="right", padx=(10, 0))
         
-        # Golden Sample Management Frame - ALWAYS show for compare ROIs
+        # Golden Sample Management Frame - compare mode controls which actions are safe.
         if roi_result.get('roi_type_name') == 'compare':
             golden_frame = tk.Frame(image_frame)
             golden_frame.pack(pady=(0, 10))
-            
-            # Status-based button styling and text
-            if roi_result['passed']:
+            comparison_mode = roi_result.get('comparison_mode', 'match')
+
+            # In different mode, adding this captured unit as a golden would
+            # change the exclusion set and could invert the intended result.
+            if comparison_mode == 'different':
+                help_label = tk.Label(
+                    golden_frame,
+                    text=("✓ Expected difference confirmed" if roi_result['passed']
+                          else "✗ Unexpected golden-sample match"),
+                    bg='#f0f0f0', font=("Arial", 7),
+                    fg=('#28a745' if roi_result['passed'] else '#dc3545'),
+                    justify="center"
+                )
+                help_label.pack(pady=(0, 5))
+            elif roi_result['passed']:
                 # PASS case - encourage adding more samples for better accuracy
                 take_golden_btn = tk.Button(golden_frame, text="🌟 Add Golden Sample", 
                                         command=lambda: self.take_golden_sample(roi_result),

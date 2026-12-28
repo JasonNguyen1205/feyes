@@ -24,7 +24,7 @@ def normalize_roi(r):
     - Array: [idx, type, coords, focus, exposure, threshold, method, rotation, device, expected_text, is_device_barcode]
     - Object: {"idx": 1, "type": 2, "coords": [...], ...}
     
-    Returns 12-field tuple: (idx, type, coords, focus, exposure, threshold, method, rotation, device, expected_text, is_device_barcode, color_ranges)
+    Returns 13-field tuple: (idx, type, coords, focus, exposure, threshold, method, rotation, device, expected_text, is_device_barcode, color_config, comparison_mode)
     Note: color_ranges is only used for type 4 (Color ROI), otherwise None
     """
     # Handle object format (dict)
@@ -57,32 +57,40 @@ def normalize_roi(r):
             int(r.get('device_location', 1)),
             str(r['expected_text']) if r.get('expected_text') is not None else None,
             bool(r['is_device_barcode']) if r.get('is_device_barcode') is not None else None,
-            color_config  # Field 11: Color config (dict with expected_color+tolerance OR color_ranges)
+            color_config,  # Field 11: Color config (dict with expected_color+tolerance OR color_ranges)
+            str(r.get('comparison_mode', 'match')).strip().lower()
         )
     
     # Handle array format (legacy)
-    # (idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation, device_location, expected_text, is_device_barcode, color_ranges)
-    if len(r) == 12:
+    # (idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation, device_location, expected_text, is_device_barcode, color_config, comparison_mode)
+    if len(r) == 13:
+        idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation, device_location, expected_text, is_device_barcode, color_ranges, comparison_mode = r
+        ai_threshold_val = float(ai_threshold) if ai_threshold is not None else None
+        is_device_barcode_val = bool(is_device_barcode) if is_device_barcode is not None else None
+        feature_method_val = str(feature_method) if feature_method is not None else None
+        comparison_mode_val = str(comparison_mode or "match").strip().lower()
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), str(expected_text) if expected_text is not None else None, is_device_barcode_val, color_ranges, comparison_mode_val)
+    elif len(r) == 12:
         # NEW: 12-field format with color_ranges
         idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation, device_location, expected_text, is_device_barcode, color_ranges = r
         ai_threshold_val = float(ai_threshold) if ai_threshold is not None else None
         is_device_barcode_val = bool(is_device_barcode) if is_device_barcode is not None else None
         feature_method_val = str(feature_method) if feature_method is not None else None
-        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), str(expected_text) if expected_text is not None else None, is_device_barcode_val, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), str(expected_text) if expected_text is not None else None, is_device_barcode_val, color_ranges, "match")
     elif len(r) == 11:
         idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation, device_location, expected_text, is_device_barcode = r
         ai_threshold_val = float(ai_threshold) if ai_threshold is not None else None
         is_device_barcode_val = bool(is_device_barcode) if is_device_barcode is not None else None
         feature_method_val = str(feature_method) if feature_method is not None else None
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), str(expected_text) if expected_text is not None else None, is_device_barcode_val, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), str(expected_text) if expected_text is not None else None, is_device_barcode_val, color_ranges, "match")
     elif len(r) == 10:
         idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation, device_location, expected_text = r
         ai_threshold_val = float(ai_threshold) if ai_threshold is not None else None
         feature_method_val = str(feature_method) if feature_method is not None else None
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), str(expected_text) if expected_text is not None else None, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), str(expected_text) if expected_text is not None else None, is_device_barcode, color_ranges, "match")
     elif len(r) == 9:
         idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation, device_location = r
         ai_threshold_val = float(ai_threshold) if ai_threshold is not None else None
@@ -90,7 +98,7 @@ def normalize_roi(r):
         expected_text = None  # Default for backward compatibility
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges, "match")
     elif len(r) == 8:
         idx, typ, coords, focus, exposure, ai_threshold, feature_method, rotation = r
         ai_threshold_val = float(ai_threshold) if ai_threshold is not None else None
@@ -99,7 +107,7 @@ def normalize_roi(r):
         expected_text = None  # Default for backward compatibility
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges, "match")
     elif len(r) == 7:
         idx, typ, coords, focus, exposure, ai_threshold, feature_method = r
         ai_threshold_val = float(ai_threshold) if ai_threshold is not None else None
@@ -109,7 +117,7 @@ def normalize_roi(r):
         expected_text = None  # Default for backward compatibility
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method_val, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges, "match")
     elif len(r) == 6:
         idx, typ, coords, focus, exposure, ai_threshold = r
         feature_method = "mobilenet" if int(typ) == 2 else "opencv"
@@ -119,7 +127,7 @@ def normalize_roi(r):
         expected_text = None  # Default for backward compatibility
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), int(exposure), ai_threshold_val, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges, "match")
     elif len(r) == 5:
         # Legacy format: add defaults for new fields
         idx, typ, coords, focus, ai_threshold = r
@@ -131,7 +139,7 @@ def normalize_roi(r):
         expected_text = None  # Default for backward compatibility
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), exposure, ai_threshold_val, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), exposure, ai_threshold_val, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges, "match")
     elif len(r) == 4:
         # Legacy format: add defaults for new fields
         idx, typ, coords, focus = r
@@ -143,7 +151,7 @@ def normalize_roi(r):
         expected_text = None  # Default for backward compatibility
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), int(focus), exposure, ai_threshold, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), int(focus), exposure, ai_threshold, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges, "match")
     elif len(r) == 3:
         # Legacy format: add defaults for new fields
         idx, typ, coords = r
@@ -156,7 +164,7 @@ def normalize_roi(r):
         expected_text = None  # Default for backward compatibility
         is_device_barcode = None  # Default for backward compatibility
         color_ranges = None  # Default for backward compatibility
-        return (int(idx), int(typ), tuple(coords), focus, exposure, ai_threshold, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges)
+        return (int(idx), int(typ), tuple(coords), focus, exposure, ai_threshold, feature_method, int(rotation), int(device_location), expected_text, is_device_barcode, color_ranges, "match")
     else:
         return None
 
@@ -369,7 +377,16 @@ def update_best_golden_image(idx, best_golden_path, product_name, similarity_sco
         
         print(f"   ✓ Best golden image update completed for ROI {idx}")
 
-def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_method="mobilenet", product_name=None):
+
+def is_comparison_passed(match_result, comparison_mode="match"):
+    """Return pass/fail from the actual relation and configured expectation."""
+    mode = str(comparison_mode or "match").strip().lower()
+    if mode == "different":
+        return str(match_result) == "Different"
+    return str(match_result) == "Match"
+
+
+def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_method="mobilenet", product_name=None, comparison_mode="match"):
     """Process a comparison ROI and return results with enhanced golden image matching."""
     crop2 = norm2[y1:y2, x1:x2]
     crop2_normalized = normalize_illumination(crop2)
@@ -385,7 +402,79 @@ def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_me
     golden_files_sorted = [best_golden_path] if best_golden_path in golden_files else []
     golden_files_sorted += [f for f in golden_files if f != best_golden_path]
     golden_rois = [cv2.imread(f) for f in golden_files_sorted]
-    
+
+    comparison_mode = str(comparison_mode or "match").strip().lower()
+    if comparison_mode not in {"match", "different"}:
+        comparison_mode = "match"
+
+    if comparison_mode == "different":
+        best_ai_similarity = float("-inf")
+        best_golden_img = None
+        match_found = False
+        valid_golden_count = 0
+        capture_normalized = normalize_illumination(crop2)
+        capture_features = extract_features_from_array(
+            capture_normalized, feature_method=feature_method
+        )
+        if capture_features is None or np.linalg.norm(capture_features) <= 1e-12:
+            print(
+                f"DEBUG: ROI {idx} - Opposite mode cannot establish a difference: "
+                "capture feature extraction returned an empty vector"
+            )
+            return (
+                idx, 2, crop2, None, (x1, y1, x2, y2), "Compare",
+                "NoCaptureFeatures", (0, 0, 255), 0.0, ai_threshold
+            )
+
+        # Opposite mode is deliberately read-only: it never promotes or renames
+        # a golden sample. Every readable reference is evaluated before PASS.
+        for golden, golden_path in zip(golden_rois, golden_files_sorted):
+            if golden is None:
+                continue
+
+            golden_resized = cv2.resize(
+                golden,
+                (crop2.shape[1], crop2.shape[0]),
+                interpolation=cv2.INTER_AREA if golden.shape[0] > crop2.shape[0] else cv2.INTER_LINEAR,
+            ) if golden.shape[:2] != crop2.shape[:2] else golden
+            golden_normalized = normalize_illumination(golden_resized)
+            golden_features = extract_features_from_array(
+                golden_normalized, feature_method=feature_method
+            )
+            if golden_features is None or np.linalg.norm(golden_features) <= 1e-12:
+                continue
+            similarity = float(cosine_similarity(golden_features, capture_features))
+            valid_golden_count += 1
+
+            if similarity > best_ai_similarity:
+                best_ai_similarity = similarity
+                best_golden_img = golden_resized
+
+            if similarity + 1e-8 >= ai_threshold:
+                match_found = True
+
+        if valid_golden_count == 0:
+            result = "NoGoldenSamples"
+            color = (0, 0, 255)
+            best_ai_similarity = 0.0
+        elif match_found:
+            # The captured ROI matches at least one golden, so a DIFFERENT
+            # expectation fails. Keep the actual relation in match_result.
+            result = "Match"
+            color = (0, 0, 255)
+        else:
+            # No reference matched: the captured ROI is different from all
+            # configured golden samples, so opposite-mode inspection passes.
+            result = "Different"
+            color = (0, 255, 0)
+
+        print(
+            f"DEBUG: ROI {idx} - Opposite mode result: {result} "
+            f"(best similarity: {best_ai_similarity:.4f}, threshold: {ai_threshold}, "
+            f"valid golden samples: {valid_golden_count})"
+        )
+        return (idx, 2, crop2, best_golden_img, (x1, y1, x2, y2), "Compare", result, color, best_ai_similarity, ai_threshold)
+
     match_found = False
     best_ai_similarity = 0
     best_golden_img = None
