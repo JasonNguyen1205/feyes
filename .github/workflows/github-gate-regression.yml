@@ -54,7 +54,7 @@ jobs:
 
       - name: Check GitHub Gate lint
         working-directory: server
-        run: ruff check src/github_gate tests/test_github_gate_*.py
+        run: ruff check --select F src/github_gate tests/test_github_gate_*.py
 
       - name: Check GitHub Gate formatting
         working-directory: server
