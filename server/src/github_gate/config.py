@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 import os
 import re
+from pathlib import Path
 from typing import Mapping, Optional
 
 _REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -11,6 +12,21 @@ _REF_PATTERN = re.compile(r"^refs/heads/[A-Za-z0-9._/-]+$")
 
 class ConfigurationError(ValueError):
     """Raised when required gate configuration is missing or invalid."""
+
+
+def _secret_from_env(env: Mapping[str, str], name: str) -> str:
+    """Read a secret from a direct value or a *_FILE path, never both."""
+    direct = env.get(name)
+    file_name = env.get(f"{name}_FILE")
+    if direct and file_name:
+        raise ConfigurationError(f"configure either {name} or {name}_FILE, not both")
+    if file_name:
+        try:
+            value = Path(file_name).read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise ConfigurationError(f"unable to read {name}_FILE") from exc
+        return value.rstrip("\r\n")
+    return direct or ""
 
 
 @dataclass(frozen=True)
@@ -68,7 +84,15 @@ class GateConfig:
             "FEYES_GITHUB_GATE_HEAD_REF",
             "FEYES_GITHUB_WEBHOOK_SECRET",
         )
-        missing = [name for name in required if not env.get(name)]
+        values = {
+            name: (
+                _secret_from_env(env, name)
+                if name == "FEYES_GITHUB_WEBHOOK_SECRET"
+                else env.get(name, "")
+            )
+            for name in required
+        }
+        missing = [name for name, value in values.items() if not value]
         if missing:
             raise ConfigurationError(
                 "missing required environment variables: " + ", ".join(missing)
@@ -86,7 +110,7 @@ class GateConfig:
             pull_request_number=pull_request_number,
             base_ref=env["FEYES_GITHUB_GATE_BASE_REF"],
             head_ref=env["FEYES_GITHUB_GATE_HEAD_REF"],
-            webhook_secret=env["FEYES_GITHUB_WEBHOOK_SECRET"],
+            webhook_secret=values["FEYES_GITHUB_WEBHOOK_SECRET"],
         )
 
 
@@ -130,7 +154,15 @@ class GitHubAppCredentials:
             "FEYES_GITHUB_APP_INSTALLATION_ID",
             "FEYES_GITHUB_APP_PRIVATE_KEY_PEM",
         )
-        missing = [name for name in required if not env.get(name)]
+        values = {
+            name: (
+                _secret_from_env(env, name)
+                if name.endswith("PRIVATE_KEY_PEM")
+                else env.get(name, "")
+            )
+            for name in required
+        }
+        missing = [name for name, value in values.items() if not value]
         if missing:
             raise ConfigurationError(
                 "missing GitHub App credential variables: " + ", ".join(missing)
@@ -143,5 +175,5 @@ class GitHubAppCredentials:
         return cls(
             app_id=app_id,
             installation_id=installation_id,
-            private_key_pem=env["FEYES_GITHUB_APP_PRIVATE_KEY_PEM"],
+            private_key_pem=values["FEYES_GITHUB_APP_PRIVATE_KEY_PEM"],
         )
