@@ -30,10 +30,29 @@ from .inbox import (
 )
 
 __all__ += [
-    "create_webhook_blueprint",
     "DeliveryWorker",
     "EnqueueResult",
     "PermanentDeliveryError",
     "SQLiteWebhookStore",
     "WebhookDelivery",
+    "create_webhook_blueprint",
+]
+from .reconcile import (
+    AuthoritativeReconciler,
+    CheckRunSnapshot,
+    GatePolicy,
+    GateState,
+    GitHubReadClient,
+    PullRequestSnapshot,
+    SQLiteGateStateStore,
+)
+
+__all__ += [
+    "AuthoritativeReconciler",
+    "CheckRunSnapshot",
+    "GatePolicy",
+    "GateState",
+    "GitHubReadClient",
+    "PullRequestSnapshot",
+    "SQLiteGateStateStore",
 ]
