@@ -4586,7 +4586,7 @@ def get_result_structure_schema():
                             'type': 'string',
                             'required': True,
                             'description': 'Observed relationship to configured golden samples',
-                            'values': ['Match', 'Different', 'NoGoldenSamples']
+                            'values': ['Match', 'Different', 'NoGoldenSamples', 'NoCaptureFeatures']
                         },
                         'comparison_mode': {
                             'type': 'string',
@@ -4606,7 +4606,7 @@ def get_result_structure_schema():
                             'description': 'Threshold used (0.0-1.0)',
                             'range': [0.0, 1.0]
                         },
-                        'pass_condition': "mode=match: match_result == 'Match'; mode=different: match_result == 'Different'; NoGoldenSamples always fails"
+                        'pass_condition': "mode=match: Match; mode=different: Different; NoGoldenSamples and NoCaptureFeatures always fail"
                     },
                     'ocr': {
                         'ocr_text': {

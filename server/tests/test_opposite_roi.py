@@ -59,6 +59,8 @@ class TestComparisonModeNormalization(unittest.TestCase):
         self.assertTrue(roi.is_comparison_passed("Different", "different"))
         self.assertFalse(roi.is_comparison_passed("Match", "different"))
         self.assertFalse(roi.is_comparison_passed("NoGoldenSamples", "different"))
+        self.assertFalse(roi.is_comparison_passed("NoCaptureFeatures", "different"))
+        self.assertFalse(roi.is_comparison_passed("NoCaptureFeatures", "match"))
 
 
 class TestOppositeComparisonProcessing(unittest.TestCase):
@@ -106,6 +108,45 @@ class TestOppositeComparisonProcessing(unittest.TestCase):
         self.assertEqual(result[7], (0, 0, 255))
         self.assertAlmostEqual(result[8], 0.95)
         self.assertEqual(similarity_mock.call_count, 2)
+        promote_mock.assert_not_called()
+
+    def test_capture_without_features_never_passes_different_mode(self):
+        with (
+            patch.object(roi, "get_golden_roi_dir", return_value="config/products/test/golden_rois/roi_1"),
+            patch.object(roi.glob, "glob", return_value=["/fake/roi/golden.jpg"]),
+            patch.object(roi.cv2, "imread", return_value=self.golden.copy()),
+            patch.object(roi, "normalize_illumination", side_effect=lambda image: image),
+            patch.object(roi, "extract_features_from_array", return_value=np.zeros(32, dtype=np.float32)),
+            patch.object(roi, "update_best_golden_image") as promote_mock,
+        ):
+            result = roi.process_compare_roi(
+                np.zeros_like(self.capture), 0, 0, 8, 8, 1,
+                ai_threshold=0.8, feature_method="opencv",
+                product_name="test", comparison_mode="different",
+            )
+        self.assertEqual(result[6], "NoCaptureFeatures")
+        self.assertFalse(roi.is_comparison_passed(result[6], "different"))
+        promote_mock.assert_not_called()
+
+    def test_golden_without_features_is_not_usable_evidence(self):
+        with (
+            patch.object(roi, "get_golden_roi_dir", return_value="config/products/test/golden_rois/roi_1"),
+            patch.object(roi.glob, "glob", return_value=["/fake/roi/golden.jpg"]),
+            patch.object(roi.cv2, "imread", return_value=self.golden.copy()),
+            patch.object(roi, "normalize_illumination", side_effect=lambda image: image),
+            patch.object(
+                roi, "extract_features_from_array",
+                side_effect=[np.ones(32, dtype=np.float32), np.zeros(32, dtype=np.float32)]
+            ),
+            patch.object(roi, "update_best_golden_image") as promote_mock,
+        ):
+            result = roi.process_compare_roi(
+                self.capture, 0, 0, 8, 8, 1,
+                ai_threshold=0.8, feature_method="opencv",
+                product_name="test", comparison_mode="different",
+            )
+        self.assertEqual(result[6], "NoGoldenSamples")
+        self.assertFalse(roi.is_comparison_passed(result[6], "different"))
         promote_mock.assert_not_called()
 
     def test_no_readable_golden_samples_never_passes(self):

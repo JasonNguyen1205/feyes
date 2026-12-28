@@ -416,6 +416,15 @@ def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_me
         capture_features = extract_features_from_array(
             capture_normalized, feature_method=feature_method
         )
+        if capture_features is None or np.linalg.norm(capture_features) <= 1e-12:
+            print(
+                f"DEBUG: ROI {idx} - Opposite mode cannot establish a difference: "
+                "capture feature extraction returned an empty vector"
+            )
+            return (
+                idx, 2, crop2, None, (x1, y1, x2, y2), "Compare",
+                "NoCaptureFeatures", (0, 0, 255), 0.0, ai_threshold
+            )
 
         # Opposite mode is deliberately read-only: it never promotes or renames
         # a golden sample. Every readable reference is evaluated before PASS.
@@ -432,6 +441,8 @@ def process_compare_roi(norm2, x1, y1, x2, y2, idx, ai_threshold=0.9, feature_me
             golden_features = extract_features_from_array(
                 golden_normalized, feature_method=feature_method
             )
+            if golden_features is None or np.linalg.norm(golden_features) <= 1e-12:
+                continue
             similarity = float(cosine_similarity(golden_features, capture_features))
             valid_golden_count += 1
 

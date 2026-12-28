@@ -2162,7 +2162,7 @@
                             ` : ''}
                             ${roi.roi_type_name === 'compare' && roi.match_result ? `
                                 <div class="roi-detail-item">
-                                    <div class="roi-detail-label">Observed Relationship</div>
+                                    <div class="roi-detail-label">Observed Result</div>
                                     <div class="roi-detail-value" style="color: ${roi.passed ? 'var(--success)' : 'var(--error)'};">
                                         ${roi.passed ? '✓' : '✗'} ${escapeHtml(roi.match_result)}
                                     </div>
@@ -2353,7 +2353,7 @@
                             ` : ''}
                             ${roi.roi_type_name === 'compare' && roi.match_result ? `
                                 <div class="roi-detail-item">
-                                    <div class="roi-detail-label">Observed Relationship</div>
+                                    <div class="roi-detail-label">Observed Result</div>
                                     <div class="roi-detail-value" style="color: ${roi.passed ? 'var(--success)' : 'var(--error)'};">
                                         ${roi.passed ? '✓' : '✗'} ${escapeHtml(roi.match_result)}
                                     </div>

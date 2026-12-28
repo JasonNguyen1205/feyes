@@ -12,8 +12,9 @@ The result describes the observed relationship, not the expected relationship:
 | `Match` | PASS | FAIL |
 | `Different` | FAIL | PASS |
 | `NoGoldenSamples` | FAIL | FAIL |
+| `NoCaptureFeatures` | FAIL | FAIL |
 
-`NoGoldenSamples` is fail-closed: missing or unreadable references cannot establish that an image is different from the golden set.
+NoGoldenSamples is fail-closed: missing, unreadable, or featureless references cannot establish that an image is different from the golden set. NoCaptureFeatures is also fail-closed: a capture without usable visual features cannot pass either expectation.
 
 ## Golden sample handling
 
