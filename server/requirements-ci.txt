@@ -1,0 +1,8 @@
+# Minimal CPU-only dependencies for deterministic Compare ROI regression tests.
+pytest>=8,<9
+numpy>=1.26,<2
+opencv-python-headless>=4.8,<4.12
+Pillow>=10,<12
+psutil>=5.9,<8
+Flask>=2.0,<4
+requests>=2.25,<3
