@@ -70,6 +70,36 @@ def test_gate_config_loads_expected_pr_scope():
     assert value.repository_id == 1108277770
 
 
+def test_gate_config_reads_webhook_secret_from_file(tmp_path):
+    secret_file = tmp_path / "webhook-secret"
+    secret_file.write_text(SECRET, encoding="utf-8")
+    env = {
+        "FEYES_GITHUB_GATE_REPOSITORY": "JasonNguyen1205/feyes",
+        "FEYES_GITHUB_GATE_REPOSITORY_ID": "1108277770",
+        "FEYES_GITHUB_GATE_PULL_REQUEST": "11",
+        "FEYES_GITHUB_GATE_BASE_REF": "refs/heads/main",
+        "FEYES_GITHUB_GATE_HEAD_REF": "refs/heads/feature/issue-2-opposite-roi-check",
+        "FEYES_GITHUB_WEBHOOK_SECRET_FILE": str(secret_file),
+    }
+    assert GateConfig.from_env(env).webhook_secret == SECRET
+
+
+def test_gate_config_rejects_direct_and_file_secret_together(tmp_path):
+    secret_file = tmp_path / "webhook-secret"
+    secret_file.write_text(SECRET, encoding="utf-8")
+    env = {
+        "FEYES_GITHUB_GATE_REPOSITORY": "JasonNguyen1205/feyes",
+        "FEYES_GITHUB_GATE_REPOSITORY_ID": "1108277770",
+        "FEYES_GITHUB_GATE_PULL_REQUEST": "11",
+        "FEYES_GITHUB_GATE_BASE_REF": "refs/heads/main",
+        "FEYES_GITHUB_GATE_HEAD_REF": "refs/heads/feature/issue-2-opposite-roi-check",
+        "FEYES_GITHUB_WEBHOOK_SECRET": SECRET,
+        "FEYES_GITHUB_WEBHOOK_SECRET_FILE": str(secret_file),
+    }
+    with pytest.raises(ConfigurationError, match="not both"):
+        GateConfig.from_env(env)
+
+
 def test_gate_config_rejects_missing_or_invalid_scope():
     with pytest.raises(ConfigurationError):
         GateConfig.from_env({})
@@ -264,6 +294,21 @@ def test_github_app_credentials_are_loaded_without_exposing_private_key():
     )
     assert credentials.app_id == 123
     assert credentials.installation_id == 456
+    assert "synthetic-test-key" not in repr(credentials)
+
+
+def test_github_app_credentials_read_private_key_from_file(tmp_path):
+    private_key = "-----BEGIN PRIVATE KEY-----\\nsynthetic-test-key\\n-----END PRIVATE KEY-----"
+    key_file = tmp_path / "app-private-key.pem"
+    key_file.write_text(private_key, encoding="utf-8")
+    credentials = GitHubAppCredentials.from_env(
+        {
+            "FEYES_GITHUB_APP_ID": "123",
+            "FEYES_GITHUB_APP_INSTALLATION_ID": "456",
+            "FEYES_GITHUB_APP_PRIVATE_KEY_PEM_FILE": str(key_file),
+        }
+    )
+    assert credentials.private_key_pem == private_key
     assert "synthetic-test-key" not in repr(credentials)
 
 
